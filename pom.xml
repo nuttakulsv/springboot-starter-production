@@ -23,7 +23,7 @@
         <bouncycastle.version>1.87</bouncycastle.version>
         <embedded-postgres.version>2.2.3</embedded-postgres.version>
         <!-- Keep the major in step with the postgres image in docker-compose.yml -->
-        <embedded-postgres-binaries.version>17.12.0</embedded-postgres-binaries.version>
+        <embedded-postgres-binaries.version>19.0.0</embedded-postgres-binaries.version>
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
     </properties>
