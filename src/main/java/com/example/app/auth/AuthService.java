@@ -5,6 +5,8 @@ import com.example.app.config.AppProperties;
 import com.example.app.users.Role;
 import com.example.app.users.User;
 import com.example.app.users.UserService;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -43,19 +45,29 @@ public class AuthService {
     private final AppProperties.Jwt config;
     // Checked against when the email is unknown, so both paths take the same time.
     private final String dummyHash;
+    // Prometheus: auth_login_failures_total, auth_refresh_reuse_total. Alert on the second one.
+    private final Counter loginFailures;
+    private final Counter refreshReuse;
 
     public AuthService(
             UserService users,
             RefreshTokenRepository tokens,
             PasswordEncoder passwords,
             JwtEncoder jwt,
-            AppProperties props) {
+            AppProperties props,
+            MeterRegistry meters) {
         this.users = users;
         this.tokens = tokens;
         this.passwords = passwords;
         this.jwt = jwt;
         this.config = props.jwt();
         this.dummyHash = passwords.encode(UUID.randomUUID().toString());
+        this.loginFailures = Counter.builder("auth.login.failures")
+                .description("Logins rejected for a wrong email or password")
+                .register(meters);
+        this.refreshReuse = Counter.builder("auth.refresh.reuse")
+                .description("Refresh tokens presented twice; each one revoked a sign-in")
+                .register(meters);
     }
 
     @Transactional
@@ -71,6 +83,7 @@ public class AuthService {
         boolean matches =
                 passwords.matches(password, user.map(User::getPasswordHash).orElse(dummyHash));
         if (user.isEmpty() || !matches) {
+            loginFailures.increment();
             throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTH_INVALID_CREDENTIALS", "Invalid email or password");
         }
         return issue(user.get(), UUID.randomUUID());
@@ -107,6 +120,7 @@ public class AuthService {
 
     private ApiException reused(RefreshToken stored) {
         tokens.revokeFamily(stored.getFamilyId(), Instant.now());
+        refreshReuse.increment();
         log.warn(
                 "Refresh token reuse detected, session family revoked (userId={}, familyId={})",
                 stored.getUserId(),

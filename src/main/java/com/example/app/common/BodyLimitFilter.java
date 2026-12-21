@@ -21,7 +21,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * an unbounded body into the JSON parser.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 2)
+@Order(Ordered.HIGHEST_PRECEDENCE + 4)
 public class BodyLimitFilter extends OncePerRequestFilter {
 
     private final long limit;

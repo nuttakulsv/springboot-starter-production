@@ -1,0 +1,30 @@
+name: Benchmark
+
+# Manual: Actions > Benchmark > Run workflow. The table lands in the run's summary.
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Rounds (the table shows the median)
+        default: '3'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Run bench/run.sh
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+        run: bench/run.sh -Dbench.cpus=2 -Dbench.threads=8 "-Dbench.rounds=$ROUNDS"
+      - name: Publish the table
+        run: |
+          { echo "## Benchmark on $(nproc) vCPUs, $(free -g | awk '/Mem:/ {print $2}') GB RAM"; echo; cat target/benchmark.md; } >> "$GITHUB_STEP_SUMMARY"

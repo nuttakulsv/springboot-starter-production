@@ -19,7 +19,7 @@ COPY --from=build --chown=app:app /app/extracted/application/ ./
 USER app
 ENV SPRING_PROFILES_ACTIVE=prod \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
-EXPOSE 8080
+EXPOSE 8080 8081
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s \
   CMD wget -qO- http://127.0.0.1:8080/health/live || exit 1
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

@@ -88,7 +88,7 @@ class PlatformTests extends E2ETest {
                 .returnResult()
                 .getResponseHeaders()
                 .getFirst("X-Request-Id");
-        assertThat(replaced).matches("[0-9a-f-]{36}");
+        assertThat(replaced).matches("[0-9a-f]{32}"); // the trace id
     }
 
     @Test

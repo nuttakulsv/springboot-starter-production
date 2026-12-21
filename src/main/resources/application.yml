@@ -53,10 +53,20 @@ springdoc:
     enabled: ${SWAGGER_ENABLED:true}
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:8081} # /actuator/prometheus lives here: scrape it from inside, never publish it
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
+  tracing:
+    sampling:
+      # OTEL_TRACES_SAMPLER_ARG overrides it. Spans leave the app only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+      probability: 1.0
+  observations:
+    enable:
+      # one span per filter of the security chain: ten spans of noise per request, and half the throughput
+      spring.security: false
   endpoint:
     health:
       probes:
@@ -79,6 +89,11 @@ spring:
   config:
     activate:
       on-profile: prod
+
+management:
+  tracing:
+    sampling:
+      probability: 0.1
 
 springdoc:
   api-docs:

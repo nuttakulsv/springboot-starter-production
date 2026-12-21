@@ -61,6 +61,13 @@ public abstract class E2ETest {
                 .getResponseBody();
     }
 
+    /** The rate limiter counts per clock minute; start a burst well inside one. */
+    protected static void awayFromAMinuteBoundary() throws InterruptedException {
+        while (System.currentTimeMillis() % 60_000 > 57_000) {
+            Thread.sleep(200);
+        }
+    }
+
     protected static String bearer(TokenPair tokens) {
         return "Bearer " + tokens.accessToken();
     }
