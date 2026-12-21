@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - Spring Security's per-filter observation spans are turned off.
+- Trace sampling is set with `MANAGEMENT_TRACING_SAMPLING_PROBABILITY`. `OTEL_TRACES_SAMPLER_ARG` alone is ignored, as the OpenTelemetry specification says; set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` with it.
 
 ## [0.1.0] - 2026-12-21
 
