@@ -32,7 +32,9 @@ A GitHub-hosted runner, 21 December 2026 ([run](https://github.com/nuttakulsv/sp
 | POST login (Argon2id, 19 MiB) | 53 req/s (52–55) · p50 142.8 ms · p99 266.3 ms | n/a |
 | Memory (RSS) after the login load | 1057 MB | n/a |
 
-In short: about 80% of the bare app's throughput on cheap requests, 0.2 to 0.6 ms more at the median, two seconds more to start and 80 MB more memory at rest. A refresh does a lock and three writes and still takes under 10 ms. Login is the expensive route, by design.
+A single-round run on another hosted runner the same day ([run](https://github.com/nuttakulsv/springboot-starter-production/actions/runs/50847357205)) measured 49% of the baseline on liveness and 70% on `/me`, with refresh and login within a few percent of the table above. Shared runners vary, so read the cheap rows as a range.
+
+In short: 50 to 85% of the bare app's throughput on the cheapest requests, 0.2 to 0.6 ms more at the median, two seconds more to start and 80 MB more memory at rest. A refresh does a lock and three writes and still takes under 10 ms. Login is the expensive route, by design.
 
 The memory after the login load is the JVM growing its heap because it may (no `-Xmx` in the benchmark, a quarter of the runner's RAM by default), not what the app needs. In a container the Dockerfile caps the heap at 75% of the container's memory limit; 512 MB to 1 GB is a reasonable limit to start from.
 
