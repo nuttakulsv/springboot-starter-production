@@ -6,6 +6,8 @@
 - `DATABASE_URL` (`jdbc:postgresql://host:5432/db`), `DATABASE_USERNAME` and `DATABASE_PASSWORD` pointing at PostgreSQL 13 or newer (CI runs against 17). The app refuses to start without a database URL.
 - `JWT_SECRET` with at least 32 characters, e.g. `openssl rand -hex 32`. Required: the app does not start without it.
 - `TRUST_PROXY=native` if you run behind a load balancer (see below)
+- Port 8081 (`MANAGEMENT_PORT`) for Prometheus to scrape. Do not publish it; see [observability.md](observability.md)
+- `OTEL_EXPORTER_OTLP_ENDPOINT` if you collect traces
 - `CORS_ORIGINS` set if a browser app on another origin calls the API
 
 Swagger UI is off in `prod` unless you set `SWAGGER_ENABLED=true`.

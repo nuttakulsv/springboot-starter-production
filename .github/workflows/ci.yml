@@ -29,6 +29,7 @@ jobs:
     env:
       JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_TRACES_SAMPLER_ARG: '1.0' # the smoke test makes only a few requests
     steps:
       - uses: actions/checkout@v5
       - name: Build and start the stack
