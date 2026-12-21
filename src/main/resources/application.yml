@@ -61,7 +61,7 @@ management:
         include: health,prometheus
   tracing:
     sampling:
-      # OTEL_TRACES_SAMPLER_ARG overrides it. Spans leave the app only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+      # MANAGEMENT_TRACING_SAMPLING_PROBABILITY overrides it. Spans leave the app only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
       probability: 1.0
   observations:
     enable:

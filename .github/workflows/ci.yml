@@ -22,6 +22,11 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: ./mvnw -B verify
+      - name: The quick start starts
+        run: |
+          ./mvnw -B -q spring-boot:test-run -Dspotless.check.skip=true > test-run.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:8080/health/ready && exit 0; sleep 2; done
+          cat test-run.log; exit 1
 
   docker:
     runs-on: ubuntu-latest
@@ -29,7 +34,7 @@ jobs:
     env:
       JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
-      OTEL_TRACES_SAMPLER_ARG: '1.0' # the smoke test makes only a few requests
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: '1.0' # the smoke test makes only a few requests
     steps:
       - uses: actions/checkout@v5
       - name: Build and start the stack
