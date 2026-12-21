@@ -6,11 +6,11 @@ Three signals, all on by default and none needing code: Prometheus metrics, Open
 
 ```bash
 echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
-OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 OTEL_TRACES_SAMPLER_ARG=1.0 \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0 \
   docker compose --profile observability up --build
 ```
 
-The image runs with `prod`, which records 10% of traces; `OTEL_TRACES_SAMPLER_ARG=1.0` records all of them for the demo. Make a few requests (`examples/walkthrough.sh`), then open Prometheus at http://localhost:9090 (try `auth_login_failures_total`) and Jaeger at http://localhost:16686 (service `springboot-starter-production`).
+The image runs with `prod`, which records 10% of traces; `MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0` records all of them for the demo. Make a few requests (`examples/walkthrough.sh`), then open Prometheus at http://localhost:9090 (try `auth_login_failures_total`) and Jaeger at http://localhost:16686 (service `springboot-starter-production`).
 
 ## Metrics
 
@@ -56,13 +56,15 @@ Latency percentiles need histogram buckets, which Boot leaves off to keep the ou
 
 ## Traces
 
-Spans go out over OTLP (HTTP/protobuf) as soon as `OTEL_EXPORTER_OTLP_ENDPOINT` is set, e.g. `http://otel-collector:4318`. Unset, nothing leaves the process. Spring Boot maps the standard OpenTelemetry variables, so the usual ones work:
+Spans go out over OTLP (HTTP/protobuf) as soon as `OTEL_EXPORTER_OTLP_ENDPOINT` is set, e.g. `http://otel-collector:4318`. Unset, nothing leaves the process.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | collector base URL; `/v1/traces` is appended |
-| `OTEL_TRACES_SAMPLER_ARG` | `1.0`, `0.1` with `prod` | share of new traces that are recorded |
+| `MANAGEMENT_TRACING_SAMPLING_PROBABILITY` | `1.0`, `0.1` with `prod` | share of new traces that are recorded |
 | `OTEL_SERVICE_NAME` | `springboot-starter-production` | from `spring.application.name` |
+
+The OpenTelemetry pair `OTEL_TRACES_SAMPLER=parentbased_traceidratio` with `OTEL_TRACES_SAMPLER_ARG=0.1` works too. `OTEL_TRACES_SAMPLER_ARG` alone is ignored, as the OpenTelemetry specification says, so set both or use the Spring variable.
 
 Incoming W3C `traceparent` headers continue the caller's trace, and its sampling decision wins. Calls you make with a `RestClient` built from Spring's `RestClient.Builder` pass the trace on.
 

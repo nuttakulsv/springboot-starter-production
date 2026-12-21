@@ -251,7 +251,7 @@ bench/         load benchmark: run.sh and the plain Spring Boot baseline (delete
 | `PORT` | `8080` | |
 | `MANAGEMENT_PORT` | `8081` | `/actuator/prometheus` และ `/actuator/health` ให้เข้าถึงได้เฉพาะภายใน |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | ไม่กำหนด (ไม่ export) | OpenTelemetry collector เช่น `http://otel-collector:4318` |
-| `OTEL_TRACES_SAMPLER_ARG` | `1.0`, เป็น `0.1` เมื่อใช้ `prod` | สัดส่วนของ trace ที่บันทึก |
+| `MANAGEMENT_TRACING_SAMPLING_PROBABILITY` | `1.0`, เป็น `0.1` เมื่อใช้ `prod` | สัดส่วนของ trace ที่บันทึก |
 | `LOG_LEVEL` | `INFO` | root log level ปกติจะแสดง log แบบอ่านง่าย ใช้ ECS JSON เมื่อเปิด `prod` |
 | `DATABASE_URL` | ไม่กำหนด | `jdbc:postgresql://host:5432/db` ถ้าไม่กำหนดจะใช้ embedded PostgreSQL เมื่อรันด้วย `test-run` |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | ไม่กำหนด | |
@@ -291,7 +291,7 @@ package ต่าง ๆ แยกจากกัน เวลาตัดส่
 - **ไม่ใช้ auth** ลบ `auth/` และ `security/CurrentUserId.java` เปลี่ยน `anyRequest().authenticated()` เป็น `permitAll()` ใน `SecurityConfig` (หรือลบ Spring Security ออกจาก `pom.xml` พร้อมกับลบ `SecurityConfig`) แล้วเพิ่ม migration ใหม่สำหรับ drop ตาราง `refresh_tokens` ส่วน `users/` ใช้ `@CurrentUserId` อยู่ จึงต้องลบออกด้วยหรือเปลี่ยนวิธีระบุ user
 - **ไม่ใช้ users module** ลบ `users/` และตาราง `users` ส่วน auth ใช้ `UserService` อยู่ ถ้ายังใช้ auth ก็ต้องเก็บ service นี้ไว้
 - **ใช้ฐานข้อมูลภายนอกเสมอ** ลบ `LocalPostgres`, `TestApplication` และ dependency ของ `embedded-postgres` แล้วเตรียมฐานข้อมูลสำหรับ test เช่น ใช้ Testcontainers กับ `@ServiceConnection` (ต้องมี Docker ใน CI)
-- **ไม่ใช้ benchmark** ลบ `bench/`, `src/test/java/com/example/app/Benchmark.java` และ `.github/workflows/benchmark.yml`
+- **ไม่ใช้ benchmark** ลบ `bench/` และ `.github/workflows/benchmark.yml`
 - **ไม่ใช้ metrics หรือ tracing** ดูตอนท้ายของ [docs/observability.md](docs/observability.md)
 - **ไม่ใช้ Swagger** ลบ dependency ของ springdoc, `@OpenAPIDefinition`/`@SecurityScheme` บน `Application`, annotation `@Schema`/`@Tag` และรายการ `/docs` ใน `SecurityConfig.PUBLIC`
 

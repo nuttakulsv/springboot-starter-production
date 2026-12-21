@@ -251,7 +251,7 @@ All variables are optional for `./mvnw spring-boot:test-run`, which uses a devel
 | `PORT`                                      | `8080`                        |                                                                            |
 | `MANAGEMENT_PORT`                           | `8081`                        | `/actuator/prometheus` and `/actuator/health`; keep it private             |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`               | unset (no export)             | OpenTelemetry collector, e.g. `http://otel-collector:4318`                 |
-| `OTEL_TRACES_SAMPLER_ARG`                   | `1.0`, `0.1` with `prod`      | share of traces recorded                                                   |
+| `MANAGEMENT_TRACING_SAMPLING_PROBABILITY`    | `1.0`, `0.1` with `prod`      | share of traces recorded                                                   |
 | `LOG_LEVEL`                                 | `INFO`                        | root log level. Readable lines by default, ECS JSON with `prod`            |
 | `DATABASE_URL`                              | unset                         | `jdbc:postgresql://host:5432/db`. Unset means embedded with `test-run`     |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD`   | unset                         |                                                                            |
@@ -291,7 +291,7 @@ The packages are independent, so trimming is mostly deleting folders.
 - **No auth.** Delete `auth/` and `security/CurrentUserId.java`, change `anyRequest().authenticated()` to `permitAll()` in `SecurityConfig` (or remove Spring Security from `pom.xml` together with `SecurityConfig`), and drop the `refresh_tokens` table in a new migration. `users/` uses `@CurrentUserId`, so it goes too or gets its own way of identifying users.
 - **No users module.** Delete `users/` and the `users` table. Auth uses `UserService`, so keep it if you keep auth.
 - **Always use a real database.** Delete `LocalPostgres` and `TestApplication` and the `embedded-postgres` dependencies, then give the tests a database, e.g. Testcontainers with `@ServiceConnection` (needs Docker in CI).
-- **No benchmark.** Delete `bench/`, `src/test/java/com/example/app/Benchmark.java` and `.github/workflows/benchmark.yml`.
+- **No benchmark.** Delete `bench/` and `.github/workflows/benchmark.yml`.
 - **No metrics or tracing.** See the end of [docs/observability.md](docs/observability.md).
 - **No Swagger.** Remove the springdoc dependency, the `@OpenAPIDefinition`/`@SecurityScheme` on `Application`, the `@Schema`/`@Tag` annotations, and the `/docs` entries in `SecurityConfig.PUBLIC`.
 

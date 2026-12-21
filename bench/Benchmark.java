@@ -38,7 +38,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /**
- * Rough load benchmark, run with bench/run.sh. Starts PostgreSQL, then the production jar and the plain
+ * Rough load benchmark, run with bench/run.sh (a single source file, kept out of src/test so that
+ * spring-boot:test-run finds one main class). Starts PostgreSQL, then the production jar and the plain
  * Spring Boot app in bench/baseline as separate processes, one at a time, and loads each from this JVM.
  * Repeats that bench.rounds times, alternating which app goes first, and prints the median of each
  * number (with the range of requests per second) as a markdown table. Numbers depend on the machine:

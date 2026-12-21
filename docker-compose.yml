@@ -25,7 +25,7 @@ services:
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       # http://jaeger:4318 with the observability profile below; empty sends no traces
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-0.1} # 1.0 to record every request
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:-0.1} # 1.0 to record every request
     ports:
       - '8080:8080'
     depends_on:
