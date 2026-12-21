@@ -94,7 +94,7 @@ public class AuthService {
     public TokenPair refresh(String refreshToken) {
         RefreshToken stored = tokens.findByTokenHash(sha256(refreshToken))
                 .orElseThrow(() -> unauthorized("AUTH_REFRESH_INVALID", "Unknown refresh token"));
-        tokens.lockFamily(stored.getFamilyId());
+        tokens.lockUser(stored.getUserId());
         Instant now = Instant.now();
         if (stored.getRevokedAt() != null) {
             throw reused(stored);
@@ -103,6 +103,9 @@ public class AuthService {
             throw unauthorized("AUTH_REFRESH_EXPIRED", "Refresh token expired");
         }
         if (tokens.claim(stored.getId(), now) == 0) {
+            if (!tokens.existsById(stored.getId())) { // a password change deleted it while we waited
+                throw unauthorized("AUTH_REFRESH_INVALID", "Unknown refresh token");
+            }
             throw reused(stored);
         }
         User user = users.findById(stored.getUserId())
@@ -113,9 +116,26 @@ public class AuthService {
     @Transactional
     public void logout(String refreshToken) {
         tokens.findByTokenHash(sha256(refreshToken)).ifPresent(stored -> {
-            tokens.lockFamily(stored.getFamilyId());
+            tokens.lockUser(stored.getUserId());
             tokens.revokeFamily(stored.getFamilyId(), Instant.now());
         });
+    }
+
+    /**
+     * Signs out every device: deletes all refresh tokens of the user (so they answer AUTH_REFRESH_INVALID,
+     * not a false reuse alarm) and bumps the token version, which invalidates every earlier access token.
+     * The caller gets a fresh sign-in.
+     */
+    @Transactional
+    public TokenPair changePassword(UUID userId, String currentPassword, String newPassword) {
+        tokens.lockUser(userId);
+        User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("User no longer exists"));
+        if (!passwords.matches(currentPassword, user.getPasswordHash())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "AUTH_INVALID_CREDENTIALS", "Current password is incorrect");
+        }
+        user.changePassword(passwords.encode(newPassword));
+        tokens.deleteAllOfUser(userId);
+        return issue(user, UUID.randomUUID());
     }
 
     private ApiException reused(RefreshToken stored) {
@@ -142,6 +162,7 @@ public class AuthService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(user.getId().toString())
                 .claim("role", user.getRole().value())
+                .claim("ver", user.getTokenVersion())
                 .issuedAt(now)
                 .expiresAt(now.plus(config.accessTokenTtl()))
                 .build();

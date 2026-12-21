@@ -89,11 +89,13 @@ Hibernate runs with `ddl-auto: validate`: Flyway owns the schema and Hibernate o
 
 ## Auth model
 
-- Access token: HS256 JWT with `sub` (user id) and `role`, 15 minutes by default. Verified by Spring Security's resource server without a database round trip. `hasRole('admin')` works because the `role` claim becomes the authority `ROLE_admin`.
+- Access token: HS256 JWT with `sub` (user id), `role`, `ver` and `exp`, 15 minutes by default. Spring Security's resource server checks the signature and expiry, and one primary key lookup checks that `ver` still equals the user's `token_version` (tokens without `exp` are refused). `hasRole('admin')` works because the `role` claim becomes the authority `ROLE_admin`.
 - Refresh token: 32 random bytes, returned once, stored as a SHA-256 hash. Each sign-in starts a new `family_id`.
 - Refresh: the presented token is marked revoked with a conditional `UPDATE ... WHERE revoked_at IS NULL` and a new token is issued in the same family, in one transaction. If two requests race with the same token, only one update matches.
 - Reuse: presenting a token that is already revoked means someone kept a copy. Every token in that family is revoked and the request fails with `AUTH_REFRESH_REUSED`. The transaction is marked `noRollbackFor = ApiException.class` so the revocation survives the 401. Other sign-ins of the same user are not affected.
 - Logout revokes the family of the given refresh token.
+- Password change (`POST /v1/users/me/password`, current password required): deletes every refresh token of the user and bumps `token_version`, so every device is signed out and every earlier access token fails with `AUTH_TOKEN_INVALID`. The caller gets a new sign-in. To make a future role change take effect at once, bump `token_version` the same way.
+- Refresh, reuse handling, logout and password change of one user take a PostgreSQL advisory lock on the user id for the length of the transaction, so a revoke never misses a token that a parallel rotation is still inserting. `ConcurrencyTests` fails when the lock is removed.
 - Passwords: Argon2id with the OWASP parameters (19 MiB, 2 iterations), NFKC-normalised first. A login for an unknown email still runs one hash check, so response time does not reveal which emails exist.
 
 Error codes you can branch on in a client:

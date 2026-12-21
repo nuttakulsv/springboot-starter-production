@@ -37,7 +37,7 @@ class AppPropertiesTests {
 
     @Test
     void reportsEveryProblemAtOnce() {
-        runner.withPropertyValues("app.jwt.secret=too-short", "app.rate-limit.max=0", "app.admin.password=short")
+        runner.withPropertyValues("app.jwt.secret=hunter2-secret", "app.rate-limit.max=0", "app.admin.password=pw-1234")
                 .run(context -> {
                     assertThat(context).hasFailed();
                     assertThat(context.getStartupFailure())
@@ -45,7 +45,10 @@ class AppPropertiesTests {
                             .message()
                             .contains("set JWT_SECRET to at least 32 characters")
                             .contains("must be greater than or equal to 1")
-                            .contains("must be at least 8 characters (ADMIN_PASSWORD)");
+                            .contains("must be at least 8 characters (ADMIN_PASSWORD)")
+                            // a failed start is logged: it must not print the secrets
+                            .doesNotContain("hunter2")
+                            .doesNotContain("pw-1234");
                 });
     }
 }

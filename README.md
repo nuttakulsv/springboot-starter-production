@@ -25,7 +25,7 @@ No Docker, no `createdb`, no `.env` to copy. `spring-boot:test-run` starts the a
 
 To start your own service from it, click **Use this template** on GitHub, or clone it and delete `.git`.
 
-It is the Java sibling of [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production): the same endpoints, request and response bodies and `errorCode`s, so a frontend written against one works against the other. (Log lines in this README are shortened.)
+It is the Java sibling of [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production): the same endpoints, request and response bodies and `errorCode`s, so a frontend written against one works against the other. (This one adds `POST /v1/users/me/password`.) (Log lines in this README are shortened.)
 
 ## What you get compared to start.spring.io
 
@@ -36,12 +36,12 @@ It is the Java sibling of [nestjs-starter-production](https://github.com/nuttaku
 | Validation     | starter only                            | Bean Validation on request records, field-level errors for body, query and path                   |
 | API docs       | none                                    | OpenAPI from the same records (springdoc), Swagger UI at `/docs`                                  |
 | Errors         | `{"timestamp","status","error","path"}` | RFC 9457 `application/problem+json` with `errorCode` and `requestId`, everywhere                  |
-| Auth           | none                                    | JWT access tokens (Spring Security resource server), rotating refresh tokens with reuse detection, roles, Argon2id |
+| Auth           | none                                    | JWT access tokens (Spring Security resource server), rotating refresh tokens with reuse detection, password change that signs out every device, roles, Argon2id |
 | Logging        | plain text                              | request ids in every line, ECS JSON in `prod`                                                      |
 | Observability  | none                                    | Prometheus on a private port, OpenTelemetry traces, request id = trace id, auth alert counters    |
 | HTTP hardening | none                                    | security headers, CORS allowlist, per-IP rate limits (stricter on auth), body size limit         |
 | Ops            | none                                    | `/health/live`, `/health/ready`, graceful shutdown, virtual threads, forwarded headers           |
-| Tests          | context loads                           | 53 tests over real HTTP on embedded PostgreSQL, including attack and race tests                   |
+| Tests          | context loads                           | 58 tests over real HTTP on embedded PostgreSQL, including attack and race tests                   |
 | Delivery       | none                                    | layered multi-stage Dockerfile, compose with PostgreSQL 17, GitHub Actions on Java 21 and 25      |
 
 ## Why
@@ -192,7 +192,7 @@ Binding to target com.example.app.config.AppProperties failed:
 Every test talks to the running app over HTTP, on real PostgreSQL, so a passing test means the whole stack did the right thing. Besides the usual cases there are two suites most templates do not have:
 
 - **`AttackTests`**: a token with `"role":"admin"` edited into the payload, an admin token signed with another key, a refresh token used as an access token, `"role":"admin"` sent at registration and in profile updates, 5,000 levels of nested JSON, a login that tries to learn which emails exist, SQL in the email field. Each gets a 4xx that tells the attacker nothing.
-- **`ConcurrencyTests`**: twelve refreshes of the same token at once (exactly one wins, and the sign-in is revoked because the others presented a spent token), a stolen token replayed while its owner rotates, logout racing a refresh, twelve registrations of one email, 100 requests at a limit of 40. The two token races repeat 15 times. When we removed the advisory lock in `AuthService` to check them, both failed within the first two rounds.
+- **`ConcurrencyTests`**: twelve refreshes of the same token at once (exactly one wins, and the sign-in is revoked because the others presented a spent token), a stolen token replayed while its owner rotates, logout racing a refresh, a password change while a client refreshes back to back, twelve registrations of one email, 100 requests at a limit of 40. The two token races repeat 15 times. When we removed the advisory lock in `AuthService` to check them, both failed within the first two rounds.
 
 ## Observability
 
@@ -301,7 +301,7 @@ The packages are independent, so trimming is mostly deleting folders.
 
 **The first run downloads a lot.** The embedded PostgreSQL binaries are about 60 MB per platform and come from Maven Central once; after that they are in `~/.m2`.
 
-**Logout does not invalidate the access token.** Access tokens are stateless JWTs, so logout and role changes take effect when the current access token expires (15 minutes by default). Shorten `ACCESS_TOKEN_TTL` if that window matters to you.
+**Logout does not invalidate the access token.** Logout ends the refresh token's sign-in; the access token in hand keeps working until it expires (15 minutes by default). A password change is stronger: every access token issued before it stops working at once, because each token carries the user's `token_version` and every request checks it with one primary key lookup. Shorten `ACCESS_TOKEN_TTL` if that window matters to you.
 
 **Refresh tokens travel in the JSON body.** That suits mobile apps and server-to-server clients. For a browser SPA you may prefer an `HttpOnly` cookie. The service logic does not change, only how the controller reads and writes the token.
 

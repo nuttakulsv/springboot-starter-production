@@ -26,6 +26,9 @@ public class User {
     @Convert(converter = Role.Column.class)
     private Role role;
 
+    /** The "ver" claim of access tokens; bumping it makes every earlier access token invalid. */
+    private int tokenVersion;
+
     @CreationTimestamp
     private Instant createdAt;
 
@@ -55,6 +58,16 @@ public class User {
 
     public String getName() {
         return name;
+    }
+
+    /** Also invalidates every access token issued before. */
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+        this.tokenVersion++;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
     }
 
     public void setName(String name) {

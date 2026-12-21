@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- `POST /v1/users/me/password`: needs the current password, signs out every device and invalidates every earlier access token at once (each access token carries the user's `token_version` as `ver`). Rate limited like the auth routes.
+- Dependabot (Maven, GitHub Actions, Docker, compose) and a CodeQL workflow.
+
+### Changed
+
+- Refresh, reuse handling, logout and password change of one user share one advisory lock on the user id (was: on the refresh token family). `ConcurrencyTests` has a race between a password change and back-to-back refreshes that fails without it.
+- Access tokens without `exp` are refused.
+- A failed start no longer prints the rejected `JWT_SECRET` or `ADMIN_PASSWORD`.
+- Workflows use actions/checkout v7 and actions/setup-java v6.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
@@ -35,5 +49,6 @@ First public release.
 - `/health/live` and `/health/ready` from Actuator, graceful shutdown, virtual threads.
 - Layered Dockerfile, docker compose with PostgreSQL 17, GitHub Actions CI with a Docker smoke test.
 
+[0.3.0]: https://github.com/nuttakulsv/springboot-starter-production/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nuttakulsv/springboot-starter-production/releases/tag/v0.2.0
 [0.1.0]: https://github.com/nuttakulsv/springboot-starter-production/releases/tag/v0.1.0
