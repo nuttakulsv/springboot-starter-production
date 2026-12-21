@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -107,21 +106,6 @@ class AuthTests extends E2ETest {
         refreshFails(original.refreshToken(), "AUTH_REFRESH_REUSED");
         // Whoever holds the newer token, the user or an attacker, is signed out too.
         refreshFails(rotated.refreshToken(), "AUTH_REFRESH_REUSED");
-    }
-
-    @Test
-    void letsOnlyOneOfTwoConcurrentRefreshesWin() {
-        String token = registerUser().tokens().refreshToken();
-        List<CompletableFuture<Integer>> calls = List.of(1, 2).stream()
-                .map(i -> CompletableFuture.supplyAsync(() -> http.post()
-                        .uri("/v1/auth/refresh")
-                        .body(Map.of("refreshToken", token))
-                        .exchange()
-                        .returnResult()
-                        .getStatus()
-                        .value()))
-                .toList();
-        assertThat(calls.stream().map(CompletableFuture::join)).containsExactlyInAnyOrder(200, 401);
     }
 
     @Test

@@ -24,6 +24,7 @@ class ProductionSettingsTests extends E2ETest {
 
     @Test
     void rateLimitsAuthRoutesMoreStrictlyThanTheRest() throws Exception {
+        awayFromAMinuteBoundary();
         Runnable login = () -> http.post()
                 .uri("/v1/auth/login")
                 .body(Map.of("email", "nobody@example.com", "password", "whatever"))

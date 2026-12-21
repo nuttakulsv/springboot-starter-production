@@ -25,7 +25,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Bucket4j with a Redis backend when either matters.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 3)
+@Order(Ordered.HIGHEST_PRECEDENCE + 5)
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private record Window(long minute, Map<String, AtomicInteger> counts) {}

@@ -23,11 +23,30 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      # http://jaeger:4318 with the observability profile below; empty sends no traces
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     ports:
       - '8080:8080'
     depends_on:
       db:
         condition: service_healthy
+
+  # docker compose --profile observability up: Prometheus on :9090, Jaeger on :16686
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [observability]
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - '9090:9090'
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [observability]
+    environment:
+      JAEGER_LISTEN_HOST: 0.0.0.0
+    ports:
+      - '16686:16686'
 
 volumes:
   pgdata:

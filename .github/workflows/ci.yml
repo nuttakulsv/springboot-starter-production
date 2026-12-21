@@ -28,16 +28,23 @@ jobs:
     needs: test
     env:
       JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     steps:
       - uses: actions/checkout@v5
       - name: Build and start the stack
-        run: docker compose up --build --detach --wait app
+        run: docker compose --profile observability up --build --detach --wait
       - name: Smoke test
         run: |
           curl --fail --silent --retry 15 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
           curl --fail --silent -X POST http://localhost:8080/v1/auth/register \
             -H 'content-type: application/json' \
             -d '{"email":"ci@example.com","password":"correct-horse-battery","name":"CI"}'
+      - name: Metrics reach Prometheus, traces reach Jaeger
+        run: |
+          retry() { for i in $(seq 1 30); do eval "$1" && return 0; sleep 2; done; echo "timed out: $1"; return 1; }
+          docker compose exec -T app wget -qO- http://localhost:8081/actuator/prometheus | grep auth_login_failures_total
+          retry "curl -fs 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22app%22%7D' | grep -q '\"value\":\[[0-9.]*,\"1\"\]'"
+          retry "curl -fs http://localhost:16686/api/services | grep -q springboot-starter-production"
       - name: Logs on failure
         if: failure()
-        run: docker compose logs
+        run: docker compose --profile observability logs
