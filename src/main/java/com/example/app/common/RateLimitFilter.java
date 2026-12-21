@@ -18,7 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Per-IP request limits per minute: RATE_LIMIT_MAX on every route, and AUTH_RATE_LIMIT_MAX on
- * /v1/auth/** on top of it. Health checks are not counted.
+ * /v1/auth/** and the password change on top of it. Health checks are not counted.
  *
  * <p>ponytail: fixed one-minute window counted in this process. A client can burst up to twice the
  * limit across a window boundary, and with N replicas the effective limit is N times higher. Swap in
@@ -55,7 +55,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String ip = request.getRemoteAddr();
         boolean limited = hit(counts, ip) > limits.max()
                 // decoded path: /v1/%61uth/login must count as an auth call too
-                || (request.getServletPath().startsWith("/v1/auth/") && hit(counts, "auth " + ip) > limits.authMax());
+                || (isAuthRoute(request.getServletPath()) && hit(counts, "auth " + ip) > limits.authMax());
         if (limited) {
             response.setHeader("Retry-After", String.valueOf(60 - (now / 1000) % 60));
             problems.write(
@@ -67,6 +67,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    /** Routes that check a password, where guessing must stay slow. */
+    private static boolean isAuthRoute(String path) {
+        return path.startsWith("/v1/auth/") || path.equals("/v1/users/me/password");
     }
 
     private static int hit(Map<String, AtomicInteger> counts, String key) {

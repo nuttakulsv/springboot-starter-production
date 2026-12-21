@@ -13,13 +13,13 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     /**
-     * Serializes refresh, reuse handling and logout of one sign-in until the transaction ends. Without it, a
-     * family revoke running next to a rotation can miss the token that rotation is still inserting.
+     * Serializes refresh, reuse handling, logout and password changes of one user until the transaction ends.
+     * Without it, a revoke running next to a rotation can miss the token that rotation is still inserting.
      */
     @Query(
-            value = "select count(*) from pg_advisory_xact_lock(hashtextextended(cast(:familyId as text), 0))",
+            value = "select count(*) from pg_advisory_xact_lock(hashtextextended(cast(:userId as text), 0))",
             nativeQuery = true)
-    long lockFamily(UUID familyId);
+    long lockUser(UUID userId);
 
     /** Marks the token used. Returns 0 if another request already did, so only one refresh can win. */
     @Transactional
@@ -31,6 +31,11 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
     @Modifying
     @Query("update RefreshToken t set t.revokedAt = :now where t.familyId = :familyId and t.revokedAt is null")
     int revokeFamily(UUID familyId, Instant now);
+
+    @Transactional
+    @Modifying
+    @Query("delete from RefreshToken t where t.userId = :userId")
+    int deleteAllOfUser(UUID userId);
 
     @Transactional
     @Modifying

@@ -8,6 +8,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -77,6 +80,49 @@ class ConcurrencyTests extends E2ETest {
     }
 
     @Test
+    void neverLeavesALiveTokenWhenAPasswordChangeRacesRefreshes() throws Exception {
+        Credentials user = registerUser().credentials();
+        String password = user.password();
+        for (int round = 0; round < ROUNDS; round++) {
+            var tokens = login(new Credentials(user.email(), password, user.name()));
+            AtomicReference<Reply> newest =
+                    new AtomicReference<>(new Reply(200, Map.of("refreshToken", tokens.refreshToken())));
+            AtomicBoolean changed = new AtomicBoolean();
+            String next = "password-" + round + "-correct-horse";
+
+            try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+                // a client refreshing back to back, so some refresh is always in flight during the change
+                Future<?> chain = thread.submit(() -> {
+                    while (!changed.get()) {
+                        Reply reply = refresh(newest.get().refreshToken());
+                        if (reply.status() != 200) {
+                            return;
+                        }
+                        newest.set(reply);
+                    }
+                });
+                Reply change = post(
+                        "/v1/users/me/password",
+                        Map.of("currentPassword", password, "newPassword", next),
+                        bearer(tokens));
+                changed.set(true);
+                chain.get();
+                assertThat(change.status()).isEqualTo(200);
+            }
+            password = next;
+
+            assertThat(refresh(newest.get().refreshToken()).status())
+                    .as("round %d: the refresh chain must not outlive the password change", round)
+                    .isEqualTo(401);
+            if (newest.get().body().get("accessToken") instanceof String access) {
+                assertThat(meStatus("Bearer " + access))
+                        .as("round %d: access tokens from before the change must be dead", round)
+                        .isEqualTo(401);
+            }
+        }
+    }
+
+    @Test
     void registersAnEmailOnlyOnceUnderLoad() {
         String email = "race-" + System.nanoTime() + "@example.com";
 
@@ -97,11 +143,29 @@ class ConcurrencyTests extends E2ETest {
         return post("/v1/auth/refresh", Map.of("refreshToken", refreshToken));
     }
 
-    @SuppressWarnings("unchecked")
     private Reply post(String uri, Object body) {
-        var result = http.post().uri(uri).body(body).exchange().returnResult(Map.class);
+        return post(uri, body, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Reply post(String uri, Object body, String authorization) {
+        var request = http.post().uri(uri).body(body);
+        if (authorization != null) {
+            request = request.header("Authorization", authorization);
+        }
+        var result = request.exchange().returnResult(Map.class);
         Map<String, Object> json = result.getResponseBody();
         return new Reply(result.getStatus().value(), json == null ? Map.of() : json);
+    }
+
+    private int meStatus(String authorization) {
+        return http.get()
+                .uri("/v1/users/me")
+                .header("Authorization", authorization)
+                .exchange()
+                .returnResult(String.class)
+                .getStatus()
+                .value();
     }
 
     record Reply(int status, Map<String, Object> body) {

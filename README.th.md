@@ -25,7 +25,7 @@ INFO  Application      : Started Application in 6.102 seconds
 
 ถ้าจะนำไปใช้เริ่มต้น service ใหม่ ให้กด **Use this template** บน GitHub หรือ clone แล้วลบ `.git` ออก
 
-โปรเจกต์นี้เป็น starter ฝั่ง Java ที่มาคู่กับ [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production) ทั้งคู่ใช้ endpoint, request body, response body และ `errorCode` เหมือนกัน frontend ที่เขียนให้ตัวหนึ่งจึงใช้กับอีกตัวได้เลย (log ใน README นี้ตัดทอนให้สั้นลง)
+โปรเจกต์นี้เป็น starter ฝั่ง Java ที่มาคู่กับ [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production) ทั้งคู่ใช้ endpoint, request body, response body และ `errorCode` เหมือนกัน frontend ที่เขียนให้ตัวหนึ่งจึงใช้กับอีกตัวได้เลย (ตัวนี้เพิ่ม `POST /v1/users/me/password` มาอีกหนึ่ง endpoint และ log ใน README นี้ตัดทอนให้สั้นลง)
 
 ## เทียบกับ start.spring.io แล้วได้อะไรบ้าง
 
@@ -36,12 +36,12 @@ INFO  Application      : Started Application in 6.102 seconds
 | Validation | มีแค่ starter | Bean Validation บน request record พร้อม error ระดับ field สำหรับ body, query และ path |
 | เอกสาร API | ไม่มี | OpenAPI จาก record ชุดเดียวกัน (springdoc), Swagger UI ที่ `/docs` |
 | Error | `{"timestamp","status","error","path"}` | ใช้ RFC 9457 `application/problem+json` พร้อม `errorCode` และ `requestId` ทุกกรณี |
-| Auth | ไม่มี | JWT access token (Spring Security resource server), refresh token rotation พร้อม reuse detection, role, Argon2id |
+| Auth | ไม่มี | JWT access token (Spring Security resource server), refresh token rotation พร้อม reuse detection, เปลี่ยนรหัสผ่านแล้ว sign out ทุกเครื่อง, role, Argon2id |
 | Logging | plain text | มี request ID ทุกบรรทัด ใช้ ECS JSON ใน `prod` |
 | Observability | ไม่มี | Prometheus บน private port, OpenTelemetry traces, request ID = trace ID, counter สำหรับ alert ด้าน auth |
 | HTTP hardening | ไม่มี | security header, CORS allowlist, rate limit ต่อ IP (เข้มงวดขึ้นสำหรับ auth), จำกัดขนาด request body |
 | Ops | ไม่มี | `/health/live`, `/health/ready`, graceful shutdown, virtual thread, forwarded header |
-| การทดสอบ | ทดสอบว่า context โหลดได้ | ทดสอบ 53 เคสผ่าน HTTP จริงบน embedded PostgreSQL รวมถึงเคสโจมตีและ race condition |
+| การทดสอบ | ทดสอบว่า context โหลดได้ | ทดสอบ 58 เคสผ่าน HTTP จริงบน embedded PostgreSQL รวมถึงเคสโจมตีและ race condition |
 | Build และ deploy | ไม่มี | Dockerfile แบบ multi-stage แยก layer, compose พร้อม PostgreSQL 17, GitHub Actions บน Java 21 และ 25 |
 
 ## ทำไมถึงทำ starter นี้
@@ -192,7 +192,7 @@ Binding to target com.example.app.config.AppProperties failed:
 ทุก test ส่ง request ผ่าน HTTP ไปยังแอปที่กำลังรันบน PostgreSQL จริง เมื่อ test ผ่านจึงหมายความว่าทั้ง stack ทำงานได้ถูกต้อง นอกจากเคสทั่วไปแล้วยังมี test อีก 2 ชุดที่ template ส่วนใหญ่ไม่มี
 
 - **`AttackTests`** ทดสอบ token ที่แก้ payload ให้มี `"role":"admin"`, admin token ที่เซ็นด้วย key อื่น, การนำ refresh token มาใช้เป็น access token, การส่ง `"role":"admin"` ตอนสมัครสมาชิกและแก้ไข profile, JSON ซ้อนกัน 5,000 ชั้น, การลอง login เพื่อหาว่า email ไหนมีอยู่ในระบบ และการใส่ SQL ใน field email ทุกกรณีได้ response 4xx โดยไม่เปิดเผยข้อมูลให้ผู้โจมตี
-- **`ConcurrencyTests`** ทดสอบการ refresh token ตัวเดียวกันพร้อมกัน 12 ครั้ง (สำเร็จแค่ครั้งเดียว แล้วระบบ revoke token ทั้งหมดจากการ login ครั้งนั้น เพราะ request อื่นส่ง token ที่ใช้ไปแล้ว), การนำ token ที่ขโมยมาใช้ซ้ำขณะที่เจ้าของกำลัง rotate token, การ logout พร้อมกับ refresh, การสมัครสมาชิกด้วย email เดียวกันพร้อมกัน 12 ครั้ง และการส่ง 100 request โดยตั้ง rate limit ไว้ที่ 40 request ส่วนเคส race ของ token ทั้ง 2 เคสทดสอบซ้ำ 15 รอบ เมื่อเราลองเอา advisory lock ใน `AuthService` ออก ทั้งสองเคสก็ fail ภายใน 2 รอบแรก
+- **`ConcurrencyTests`** ทดสอบการ refresh token ตัวเดียวกันพร้อมกัน 12 ครั้ง (สำเร็จแค่ครั้งเดียว แล้วระบบ revoke token ทั้งหมดจากการ login ครั้งนั้น เพราะ request อื่นส่ง token ที่ใช้ไปแล้ว), การนำ token ที่ขโมยมาใช้ซ้ำขณะที่เจ้าของกำลัง rotate token, การ logout พร้อมกับ refresh, การเปลี่ยนรหัสผ่านขณะที่ client refresh ต่อเนื่อง, การสมัครสมาชิกด้วย email เดียวกันพร้อมกัน 12 ครั้ง และการส่ง 100 request โดยตั้ง rate limit ไว้ที่ 40 request ส่วนเคส race ของ token ทั้ง 2 เคสทดสอบซ้ำ 15 รอบ เมื่อเราลองเอา advisory lock ใน `AuthService` ออก ทั้งสองเคสก็ fail ภายใน 2 รอบแรก
 
 ## การติดตามการทำงานของระบบ (Observability)
 
@@ -301,7 +301,7 @@ package ต่าง ๆ แยกจากกัน เวลาตัดส่
 
 **รันครั้งแรกต้องดาวน์โหลดเยอะ** binary ของ embedded PostgreSQL มีขนาดประมาณ 60 MB ต่อแพลตฟอร์ม ดาวน์โหลดจาก Maven Central แค่ครั้งเดียว หลังจากนั้นใช้ไฟล์ที่อยู่ใน `~/.m2`
 
-**Logout แล้ว access token ยังใช้ได้อยู่** access token เป็น stateless JWT ดังนั้น logout หรือการเปลี่ยน role จะมีผลเมื่อ access token ปัจจุบันหมดอายุ (ค่าเริ่มต้นคือ 15 นาที) ถ้าช่วงเวลานี้สำคัญกับระบบของเรา ก็ลดค่า `ACCESS_TOKEN_TTL` ลงได้
+**Logout แล้ว access token ยังใช้ได้อยู่** logout ปิด sign-in ของ refresh token นั้น แต่ access token ที่ถืออยู่ยังใช้ได้จนหมดอายุ (ค่าเริ่มต้นคือ 15 นาที) ส่วนการเปลี่ยนรหัสผ่านมีผลทันที access token ทุกตัวที่ออกก่อนหน้าจะใช้ไม่ได้ เพราะ token มี `token_version` ของ user ติดไปด้วย และทุก request เช็กค่านี้ด้วยการค้น primary key หนึ่งครั้ง ถ้าช่วงเวลานี้สำคัญกับระบบของเรา ก็ลดค่า `ACCESS_TOKEN_TTL` ลงได้
 
 **Refresh token ส่งผ่าน JSON body** เหมาะกับแอปบนมือถือและ client แบบ server-to-server ถ้าเขียน SPA บน browser อาจเลือกใช้ cookie แบบ `HttpOnly` แทนได้ logic ใน service ใช้เหมือนเดิม แก้แค่วิธีรับและส่ง token ใน controller
 

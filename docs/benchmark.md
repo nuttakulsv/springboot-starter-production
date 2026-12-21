@@ -44,6 +44,7 @@ The starter answers fewer cheap requests per second than the bare app. That is t
 
 - **Tracing.** Every request opens a span and carries a trace context, and with `prod` one in ten is recorded, whether or not a collector is set. Measure without it: `bench/run.sh -Dbench.env.MANAGEMENT_TRACING_ENABLED=false`.
 - **The access log line.** One JSON line per request with the request id. Measure without it: `-Dbench.env.LOGGING_LEVEL_HTTP=WARN`.
+- **The token version check** (since 0.3.0, after the table above was measured): one primary key lookup per authenticated request, so that a password change invalidates earlier access tokens at once.
 - **Rate limit, body limit, request id.** In-memory map lookups; small next to the two above.
 
 Spring Security's own observation spans are turned off in `application.yml` for this reason: left on, they add a span for each security filter on every request.
@@ -71,7 +72,7 @@ We read six popular open-source Spring Boot starters and boilerplates on GitHub 
 | Tests run on real PostgreSQL with only a JDK installed | 0 | yes |
 | Context tests that need an external database running | 3 | no |
 | Starts on a fresh machine with only a JDK | 2 | yes |
-| Median number of tests | 1 | 53 |
+| Median number of tests | 1 | 58 |
 | Refresh tokens | 2 | yes |
 | ... rotated atomically, reuse revokes the sign-in | 0 | yes |
 | ... stored hashed | 0 | yes |

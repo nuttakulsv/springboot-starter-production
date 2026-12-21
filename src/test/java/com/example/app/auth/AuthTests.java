@@ -170,6 +170,45 @@ class AuthTests extends E2ETest {
     }
 
     @Test
+    void rejectsATokenThatNeverExpiresAndOneFromAnOlderPassword() {
+        TokenPair tokens = registerUser().tokens();
+        String userId = http.get()
+                .uri("/v1/users/me")
+                .header("Authorization", bearer(tokens))
+                .exchange()
+                .returnResult(Map.class)
+                .getResponseBody()
+                .get("id")
+                .toString();
+
+        meFails("Bearer " + sign(userId, 0, null), "AUTH_TOKEN_INVALID"); // no exp
+        meFails("Bearer " + sign(userId, 7, Instant.now().plusSeconds(600)), "AUTH_TOKEN_INVALID"); // stale ver
+        http.get() // control: the same token with exp and the current version works
+                .uri("/v1/users/me")
+                .header(
+                        "Authorization",
+                        "Bearer " + sign(userId, 0, Instant.now().plusSeconds(600)))
+                .exchange()
+                .expectStatus()
+                .isOk();
+    }
+
+    private String sign(String userId, int version, Instant expiresAt) {
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .subject(userId)
+                .claim("role", "user")
+                .claim("ver", version)
+                .issuedAt(Instant.now());
+        if (expiresAt != null) {
+            claims.expiresAt(expiresAt);
+        }
+        return jwtEncoder
+                .encode(JwtEncoderParameters.from(
+                        JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
+                .getTokenValue();
+    }
+
+    @Test
     void returnsFieldLevelValidationErrors() {
         http.post()
                 .uri("/v1/auth/register")

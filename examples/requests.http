@@ -61,3 +61,10 @@ Content-Type: application/json
 
 ### Health
 GET {{base}}/health/ready
+
+### Last, because it signs out the sign-ins above. Change the password: every other device is signed out, this call returns a new sign-in
+POST {{base}}/v1/users/me/password
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{ "currentPassword": "{{password}}", "newPassword": "another-horse-battery" }
