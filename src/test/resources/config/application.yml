@@ -1,0 +1,5 @@
+# Test classpath only, so it never ships in the jar: lets ./mvnw spring-boot:test-run and the tests
+# start without JWT_SECRET. A real deployment that forgets JWT_SECRET fails at startup instead.
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-do-not-use-in-production}
