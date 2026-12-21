@@ -1,0 +1,10 @@
+.git
+.github
+.data
+target
+src/test
+docs
+examples
+*.md
+.env
+.env.*

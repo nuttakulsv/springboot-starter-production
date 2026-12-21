@@ -1,0 +1,63 @@
+# Works with the VS Code REST Client extension and JetBrains HTTP Client.
+# Start the app first: ./mvnw spring-boot:test-run
+
+@base = http://localhost:8080
+@email = somchai@example.com
+@password = correct-horse-battery
+
+### Register
+# @name register
+POST {{base}}/v1/auth/register
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}", "name": "Somchai" }
+
+### Login
+# @name login
+POST {{base}}/v1/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+### Current user
+GET {{base}}/v1/users/me
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Rename yourself
+PATCH {{base}}/v1/users/me
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "สมชาย ใจดี" }
+
+### Rotate the refresh token
+# @name refresh
+POST {{base}}/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{login.response.body.refreshToken}}" }
+
+### Reuse the token from login again: 401 AUTH_REFRESH_REUSED, and the rotated token stops working too
+POST {{base}}/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{login.response.body.refreshToken}}" }
+
+### Logout (revokes every refresh token from the same sign-in)
+POST {{base}}/v1/auth/logout
+Content-Type: application/json
+
+{ "refreshToken": "{{refresh.response.body.refreshToken}}" }
+
+### List users (admin only). Create one by starting the app with ADMIN_EMAIL and ADMIN_PASSWORD set
+GET {{base}}/v1/users?page=1&limit=20
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Validation error with field paths
+POST {{base}}/v1/auth/register
+Content-Type: application/json
+
+{ "email": "not-an-email", "password": "123" }
+
+### Health
+GET {{base}}/health/ready
