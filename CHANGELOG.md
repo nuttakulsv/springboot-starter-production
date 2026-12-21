@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- Prometheus metrics at `/actuator/prometheus` on a separate management port (`MANAGEMENT_PORT`, 8081), with `auth_login_failures_total` and `auth_refresh_reuse_total`.
+- OpenTelemetry tracing over OTLP, configured with the standard `OTEL_*` variables. The request id defaults to the trace id, so error bodies, logs and traces share one id.
+- `docker compose --profile observability up` adds Prometheus and Jaeger; CI checks both receive data.
+- `AttackTests` (forged and edited tokens, mass assignment, hostile JSON, login probing, SQL in emails) and `ConcurrencyTests` (parallel refresh, replay and logout racing a rotation, duplicate registration, parallel rate limiting). The two token races fail if the advisory lock in `AuthService` is removed.
+- `bench/`: a plain Spring Boot baseline and a load harness, `bench/run.sh`, plus a manual Benchmark workflow. Results in `docs/benchmark.md`.
+- `SECURITY.md`, issue and pull request templates.
+
+### Changed
+
+- Spring Security's per-filter observation spans are turned off.
+
 ## [0.1.0] - 2026-12-21
 
 First public release.
@@ -19,4 +34,5 @@ First public release.
 - `/health/live` and `/health/ready` from Actuator, graceful shutdown, virtual threads.
 - Layered Dockerfile, docker compose with PostgreSQL 17, GitHub Actions CI with a Docker smoke test.
 
+[0.2.0]: https://github.com/nuttakulsv/springboot-starter-production/releases/tag/v0.2.0
 [0.1.0]: https://github.com/nuttakulsv/springboot-starter-production/releases/tag/v0.1.0

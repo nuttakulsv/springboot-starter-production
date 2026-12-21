@@ -229,6 +229,7 @@ public final class Benchmark {
             if (scenarios.size() > 2) {
                 put("Memory (RSS) after the login load", column, Unit.MB, rssMb(process.pid()));
             }
+            Files.delete(log); // kept only when something went wrong
         } finally {
             process.destroy();
             process.waitFor(30, TimeUnit.SECONDS);

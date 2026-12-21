@@ -38,9 +38,10 @@ INFO  Application      : Started Application in 6.102 seconds
 | Error | `{"timestamp","status","error","path"}` | ใช้ RFC 9457 `application/problem+json` พร้อม `errorCode` และ `requestId` ทุกกรณี |
 | Auth | ไม่มี | JWT access token (Spring Security resource server), refresh token rotation พร้อม reuse detection, role, Argon2id |
 | Logging | plain text | มี request ID ทุกบรรทัด ใช้ ECS JSON ใน `prod` |
+| Observability | ไม่มี | Prometheus บน private port, OpenTelemetry traces, request ID = trace ID, counter สำหรับ alert ด้าน auth |
 | HTTP hardening | ไม่มี | security header, CORS allowlist, rate limit ต่อ IP (เข้มงวดขึ้นสำหรับ auth), จำกัดขนาด request body |
 | Ops | ไม่มี | `/health/live`, `/health/ready`, graceful shutdown, virtual thread, forwarded header |
-| การทดสอบ | ทดสอบว่า context โหลดได้ | ทดสอบ 38 เคสผ่าน HTTP จริงบน embedded PostgreSQL โดยไม่ต้องเปิด service เพิ่ม |
+| การทดสอบ | ทดสอบว่า context โหลดได้ | ทดสอบ 53 เคสผ่าน HTTP จริงบน embedded PostgreSQL รวมถึงเคสโจมตีและ race condition |
 | Build และ deploy | ไม่มี | Dockerfile แบบ multi-stage แยก layer, compose พร้อม PostgreSQL 17, GitHub Actions บน Java 21 และ 25 |
 
 ## ทำไมถึงทำ starter นี้
@@ -186,6 +187,35 @@ Binding to target com.example.app.config.AppProperties failed:
     Reason: must be longer than or equal to 1 second
 ```
 
+## ทดสอบด้วยวิธีโจมตีจริง
+
+ทุก test ส่ง request ผ่าน HTTP ไปยังแอปที่กำลังรันบน PostgreSQL จริง เมื่อ test ผ่านจึงหมายความว่าทั้ง stack ทำงานได้ถูกต้อง นอกจากเคสทั่วไปแล้วยังมี test อีก 2 ชุดที่ template ส่วนใหญ่ไม่มี
+
+- **`AttackTests`** ทดสอบ token ที่แก้ payload ให้มี `"role":"admin"`, admin token ที่เซ็นด้วย key อื่น, การนำ refresh token มาใช้เป็น access token, การส่ง `"role":"admin"` ตอนสมัครสมาชิกและแก้ไข profile, JSON ซ้อนกัน 5,000 ชั้น, การลอง login เพื่อหาว่า email ไหนมีอยู่ในระบบ และการใส่ SQL ใน field email ทุกกรณีได้ response 4xx โดยไม่เปิดเผยข้อมูลให้ผู้โจมตี
+- **`ConcurrencyTests`** ทดสอบการ refresh token ตัวเดียวกันพร้อมกัน 12 ครั้ง (สำเร็จแค่ครั้งเดียว แล้วระบบ revoke token ทั้งหมดจากการ login ครั้งนั้น เพราะ request อื่นส่ง token ที่ใช้ไปแล้ว), การนำ token ที่ขโมยมาใช้ซ้ำขณะที่เจ้าของกำลัง rotate token, การ logout พร้อมกับ refresh, การสมัครสมาชิกด้วย email เดียวกันพร้อมกัน 12 ครั้ง และการส่ง 100 request โดยตั้ง rate limit ไว้ที่ 40 request ส่วนเคส race ของ token ทั้ง 2 เคสทดสอบซ้ำ 15 รอบ เมื่อเราลองเอา advisory lock ใน `AuthService` ออก ทั้งสองเคสก็ fail ภายใน 2 รอบแรก
+
+## การติดตามการทำงานของระบบ (Observability)
+
+เปิด Prometheus metrics ผ่าน management port (8081 แยกจาก public port) และเปิด OpenTelemetry traces ทันทีที่กำหนด `OTEL_EXPORTER_OTLP_ENDPOINT` โดยใช้ ID เดียวกันทั้งใน error body, log และ trace คำสั่ง `docker compose --profile observability up` จะเปิด Prometheus และ Jaeger ให้ด้วย ดูรายละเอียด, alert และวิธีปิดแต่ละส่วนได้ที่ [docs/observability.md](docs/observability.md)
+
+## เทียบกับ starter อื่น ๆ
+
+เราอ่าน Spring Boot starter และ boilerplate แบบ open source ยอดนิยม 6 โปรเจกต์บน GitHub (ธันวาคม 2026) โดยใช้ checklist เดียวกัน ตารางนี้เน้นความต่างของ feature จึงไม่ระบุชื่อโปรเจกต์ ตัวเลขนับจากทั้งหมด 6 โปรเจกต์
+
+| | starter ยอดนิยม | starter นี้ |
+| --- | --- | --- |
+| test ผ่านได้ด้วย JDK เพียงอย่างเดียว บน PostgreSQL จริง | 0 | มี |
+| rotate refresh token และ revoke token ทั้งหมดจากการ login ครั้งนั้นเมื่อพบ reuse | 0 | มี |
+| เก็บ refresh token ในรูป hash | 0 | มี |
+| commit JWT secret ที่ใช้งานได้ไว้ใน repo | 4 | ไม่มี แอปจะไม่ยอม start ถ้าไม่กำหนด secret |
+| error ตาม RFC 9457 พร้อม code ที่โปรแกรมอ่านได้ | 1 | มี |
+| rate limit และการจำกัดขนาด request body | 0 | มี |
+| Prometheus metrics / OpenTelemetry traces | 1 / 0 | มี / มี |
+| test กรณีดัดแปลง token หรือยกระดับ role | 1 | มี |
+| test กรณีส่ง request ไปที่ auth พร้อมกัน | 0 | มี |
+
+ดูผลกระทบต่อประสิทธิภาพของ feature ที่เพิ่มเข้ามา โดยวัดเทียบกับแอป Spring Boot พื้นฐานที่ใช้ stack เดียวกัน รวมถึง feature ที่ starter เหล่านั้นมีแต่ starter นี้ไม่มี ได้ที่ [docs/benchmark.md](docs/benchmark.md)
+
 ## โครงสร้างโปรเจกต์
 
 ```
@@ -201,8 +231,10 @@ src/main/resources/
 src/test/java/com/example/app/
   LocalPostgres, TestApplication   embedded PostgreSQL for tests and local runs
   *Tests                            e2e tests over real HTTP
-docs/          architecture and deployment notes
+docs/          architecture, deployment, observability, benchmark
 examples/      requests.http and walkthrough.sh
+ops/           Prometheus config for the compose observability profile
+bench/         load benchmark: run.sh and the plain Spring Boot baseline (delete it in your service)
 ```
 
 [docs/architecture.md](docs/architecture.md) อธิบาย request lifecycle, การตั้งค่าฐานข้อมูล, token model และวิธีเพิ่ม feature ส่วน [docs/deployment.md](docs/deployment.md) มีรายละเอียดเรื่อง Docker, migration, การรันแอปหลัง proxy และ logging
@@ -217,6 +249,9 @@ examples/      requests.http and walkthrough.sh
 | --- | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | ไม่กำหนด | ใช้ `prod` สำหรับการตั้งค่าบน production |
 | `PORT` | `8080` | |
+| `MANAGEMENT_PORT` | `8081` | `/actuator/prometheus` และ `/actuator/health` ให้เข้าถึงได้เฉพาะภายใน |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | ไม่กำหนด (ไม่ export) | OpenTelemetry collector เช่น `http://otel-collector:4318` |
+| `OTEL_TRACES_SAMPLER_ARG` | `1.0`, เป็น `0.1` เมื่อใช้ `prod` | สัดส่วนของ trace ที่บันทึก |
 | `LOG_LEVEL` | `INFO` | root log level ปกติจะแสดง log แบบอ่านง่าย ใช้ ECS JSON เมื่อเปิด `prod` |
 | `DATABASE_URL` | ไม่กำหนด | `jdbc:postgresql://host:5432/db` ถ้าไม่กำหนดจะใช้ embedded PostgreSQL เมื่อรันด้วย `test-run` |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | ไม่กำหนด | |
@@ -246,6 +281,8 @@ examples/      requests.http and walkthrough.sh
 | `./mvnw spotless:apply` | จัด format ของโค้ด (palantir-java-format) |
 | `java -jar target/app.jar` | รันแอปจาก jar ที่ build แล้ว |
 | `rm -rf .data` | ลบฐานข้อมูลบนเครื่องทิ้ง |
+| `docker compose --profile observability up` | เปิดแอป, PostgreSQL, Prometheus (:9090) และ Jaeger (:16686) |
+| `bench/run.sh` | ทำ load benchmark เทียบกับแอป Spring Boot พื้นฐาน ใช้เวลาประมาณ 7 นาที |
 
 ## ตัดส่วนที่ไม่ใช้ออก
 
@@ -254,6 +291,8 @@ package ต่าง ๆ แยกจากกัน เวลาตัดส่
 - **ไม่ใช้ auth** ลบ `auth/` และ `security/CurrentUserId.java` เปลี่ยน `anyRequest().authenticated()` เป็น `permitAll()` ใน `SecurityConfig` (หรือลบ Spring Security ออกจาก `pom.xml` พร้อมกับลบ `SecurityConfig`) แล้วเพิ่ม migration ใหม่สำหรับ drop ตาราง `refresh_tokens` ส่วน `users/` ใช้ `@CurrentUserId` อยู่ จึงต้องลบออกด้วยหรือเปลี่ยนวิธีระบุ user
 - **ไม่ใช้ users module** ลบ `users/` และตาราง `users` ส่วน auth ใช้ `UserService` อยู่ ถ้ายังใช้ auth ก็ต้องเก็บ service นี้ไว้
 - **ใช้ฐานข้อมูลภายนอกเสมอ** ลบ `LocalPostgres`, `TestApplication` และ dependency ของ `embedded-postgres` แล้วเตรียมฐานข้อมูลสำหรับ test เช่น ใช้ Testcontainers กับ `@ServiceConnection` (ต้องมี Docker ใน CI)
+- **ไม่ใช้ benchmark** ลบ `bench/`, `src/test/java/com/example/app/Benchmark.java` และ `.github/workflows/benchmark.yml`
+- **ไม่ใช้ metrics หรือ tracing** ดูตอนท้ายของ [docs/observability.md](docs/observability.md)
 - **ไม่ใช้ Swagger** ลบ dependency ของ springdoc, `@OpenAPIDefinition`/`@SecurityScheme` บน `Application`, annotation `@Schema`/`@Tag` และรายการ `/docs` ใน `SecurityConfig.PUBLIC`
 
 ## ข้อจำกัดและคำถามที่พบบ่อย

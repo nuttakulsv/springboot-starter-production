@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
         info =
                 @Info(
                         title = "springboot-starter-production",
-                        version = "0.1.0",
+                        version = "0.2.0",
                         description = "Example API built on the starter. Replace this with your own."))
 @SecurityScheme(name = "bearer", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class Application {

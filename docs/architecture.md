@@ -57,10 +57,12 @@ The jar has no default JWT secret; only `./mvnw spring-boot:test-run` and the te
 
 ```
 request
-  -> RequestIdFilter          request id, MDC, response header, access log line when done
+  -> Boot's observation filter  trace span (continues an incoming traceparent), http_server_requests metric
+  -> RequestIdFilter          request id (X-Request-Id or the trace id), MDC, response header, access log line
+  -> CorsFilter               CORS headers, so a browser can read even the 413 and 429 below
   -> BodyLimitFilter          413 for a Content-Length over BODY_LIMIT, counts streamed bodies
   -> RateLimitFilter          429 with Retry-After
-  -> Spring Security          CORS, security headers, bearer JWT, 401 problem+json
+  -> Spring Security          security headers, bearer JWT, 401 problem+json
   -> DispatcherServlet
        @Valid on records      400 VALIDATION_FAILED with errors[]
        @PreAuthorize          403 AUTH_FORBIDDEN
@@ -71,7 +73,7 @@ any exception thrown in a controller
   -> ProblemDetailsAdvice     application/problem+json with errorCode and requestId
 ```
 
-The three filters run before Spring Security on purpose. A request with broken JSON, a body that is too big, or no token still gets a request id in its error response, and floods are refused before any JWT or database work.
+The filters run before Spring Security on purpose. A request with broken JSON, a body that is too big, or no token still gets a request id in its error response, its trace and its metric, and floods are refused before any JWT or database work. Metrics, traces and logs are described in [observability.md](observability.md).
 
 ## Database
 

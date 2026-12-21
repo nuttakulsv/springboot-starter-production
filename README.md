@@ -38,9 +38,10 @@ It is the Java sibling of [nestjs-starter-production](https://github.com/nuttaku
 | Errors         | `{"timestamp","status","error","path"}` | RFC 9457 `application/problem+json` with `errorCode` and `requestId`, everywhere                  |
 | Auth           | none                                    | JWT access tokens (Spring Security resource server), rotating refresh tokens with reuse detection, roles, Argon2id |
 | Logging        | plain text                              | request ids in every line, ECS JSON in `prod`                                                      |
+| Observability  | none                                    | Prometheus on a private port, OpenTelemetry traces, request id = trace id, auth alert counters    |
 | HTTP hardening | none                                    | security headers, CORS allowlist, per-IP rate limits (stricter on auth), body size limit         |
 | Ops            | none                                    | `/health/live`, `/health/ready`, graceful shutdown, virtual threads, forwarded headers           |
-| Tests          | context loads                           | 38 tests over real HTTP on embedded PostgreSQL, no services needed                          |
+| Tests          | context loads                           | 53 tests over real HTTP on embedded PostgreSQL, including attack and race tests                   |
 | Delivery       | none                                    | layered multi-stage Dockerfile, compose with PostgreSQL 17, GitHub Actions on Java 21 and 25      |
 
 ## Why
@@ -186,6 +187,35 @@ Binding to target com.example.app.config.AppProperties failed:
     Reason: must be longer than or equal to 1 second
 ```
 
+## Tested the way it gets attacked
+
+Every test talks to the running app over HTTP, on real PostgreSQL, so a passing test means the whole stack did the right thing. Besides the usual cases there are two suites most templates do not have:
+
+- **`AttackTests`**: a token with `"role":"admin"` edited into the payload, an admin token signed with another key, a refresh token used as an access token, `"role":"admin"` sent at registration and in profile updates, 5,000 levels of nested JSON, a login that tries to learn which emails exist, SQL in the email field. Each gets a 4xx that tells the attacker nothing.
+- **`ConcurrencyTests`**: twelve refreshes of the same token at once (exactly one wins, and the sign-in is revoked because the others presented a spent token), a stolen token replayed while its owner rotates, logout racing a refresh, twelve registrations of one email, 100 requests at a limit of 40. The two token races repeat 15 times. When we removed the advisory lock in `AuthService` to check them, both failed within the first two rounds.
+
+## Observability
+
+Prometheus metrics on the management port (8081, never the public one), OpenTelemetry traces as soon as `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and one id shared by the error body, the log lines and the trace. `docker compose --profile observability up` brings Prometheus and Jaeger along. Details, alerts and how to turn each part off: [docs/observability.md](docs/observability.md).
+
+## How it compares
+
+We read six popular open-source Spring Boot starters and boilerplates on GitHub (December 2026) with the same checklist. They are not named here; the point is the gap, not the projects. Counts are out of six:
+
+| | popular starters | this starter |
+| --- | --- | --- |
+| Tests pass with only a JDK, on real PostgreSQL | 0 | yes |
+| Refresh tokens rotated, reuse revokes the sign-in | 0 | yes |
+| Refresh tokens stored hashed | 0 | yes |
+| A usable JWT secret committed to the repo | 4 | no, the app refuses to start without one |
+| RFC 9457 errors with a machine-readable code | 1 | yes |
+| Rate limiting, request body limit | 0 | yes |
+| Prometheus metrics / OpenTelemetry traces | 1 / 0 | yes / yes |
+| Tests for token tampering or role escalation | 1 | yes |
+| Tests for concurrent requests on auth | 0 | yes |
+
+What the extras cost, measured against a plain Spring Boot app with the same stack, and what those starters do that this one does not: [docs/benchmark.md](docs/benchmark.md).
+
 ## Project layout
 
 ```
@@ -201,8 +231,10 @@ src/main/resources/
 src/test/java/com/example/app/
   LocalPostgres, TestApplication   embedded PostgreSQL for tests and local runs
   *Tests                            e2e tests over real HTTP
-docs/          architecture and deployment notes
+docs/          architecture, deployment, observability, benchmark
 examples/      requests.http and walkthrough.sh
+ops/           Prometheus config for the compose observability profile
+bench/         load benchmark: run.sh and the plain Spring Boot baseline (delete it in your service)
 ```
 
 [docs/architecture.md](docs/architecture.md) walks through the request lifecycle, the database setup and the token model, and how to add a feature. [docs/deployment.md](docs/deployment.md) covers Docker, migrations, running behind a proxy and logs.
@@ -217,6 +249,9 @@ All variables are optional for `./mvnw spring-boot:test-run`, which uses a devel
 | ------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------- |
 | `SPRING_PROFILES_ACTIVE`                    | none                          | `prod` for production settings                                             |
 | `PORT`                                      | `8080`                        |                                                                            |
+| `MANAGEMENT_PORT`                           | `8081`                        | `/actuator/prometheus` and `/actuator/health`; keep it private             |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`               | unset (no export)             | OpenTelemetry collector, e.g. `http://otel-collector:4318`                 |
+| `OTEL_TRACES_SAMPLER_ARG`                   | `1.0`, `0.1` with `prod`      | share of traces recorded                                                   |
 | `LOG_LEVEL`                                 | `INFO`                        | root log level. Readable lines by default, ECS JSON with `prod`            |
 | `DATABASE_URL`                              | unset                         | `jdbc:postgresql://host:5432/db`. Unset means embedded with `test-run`     |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD`   | unset                         |                                                                            |
@@ -246,6 +281,8 @@ Any other Spring Boot property can be set the usual way, e.g. `SERVER_TOMCAT_THR
 | `./mvnw spotless:apply`           | format the code (palantir-java-format)                          |
 | `java -jar target/app.jar`        | run the packaged app                                            |
 | `rm -rf .data`                    | throw away the local database                                   |
+| `docker compose --profile observability up` | app, PostgreSQL, Prometheus (:9090) and Jaeger (:16686) |
+| `bench/run.sh`                    | load benchmark against a plain Spring Boot app, about 7 minutes |
 
 ## Removing what you don't need
 
@@ -254,6 +291,8 @@ The packages are independent, so trimming is mostly deleting folders.
 - **No auth.** Delete `auth/` and `security/CurrentUserId.java`, change `anyRequest().authenticated()` to `permitAll()` in `SecurityConfig` (or remove Spring Security from `pom.xml` together with `SecurityConfig`), and drop the `refresh_tokens` table in a new migration. `users/` uses `@CurrentUserId`, so it goes too or gets its own way of identifying users.
 - **No users module.** Delete `users/` and the `users` table. Auth uses `UserService`, so keep it if you keep auth.
 - **Always use a real database.** Delete `LocalPostgres` and `TestApplication` and the `embedded-postgres` dependencies, then give the tests a database, e.g. Testcontainers with `@ServiceConnection` (needs Docker in CI).
+- **No benchmark.** Delete `bench/`, `src/test/java/com/example/app/Benchmark.java` and `.github/workflows/benchmark.yml`.
+- **No metrics or tracing.** See the end of [docs/observability.md](docs/observability.md).
 - **No Swagger.** Remove the springdoc dependency, the `@OpenAPIDefinition`/`@SecurityScheme` on `Application`, the `@Schema`/`@Tag` annotations, and the `/docs` entries in `SecurityConfig.PUBLIC`.
 
 ## Limitations and FAQ
