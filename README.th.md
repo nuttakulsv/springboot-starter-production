@@ -25,7 +25,7 @@ INFO  Application      : Started Application in 6.102 seconds
 
 ถ้าจะนำไปใช้เริ่มต้น service ใหม่ ให้กด **Use this template** บน GitHub หรือ clone แล้วลบ `.git` ออก
 
-โปรเจกต์นี้เป็น starter ฝั่ง Java ที่มาคู่กับ [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production) ทั้งคู่ใช้ endpoint, request body, response body และ `errorCode` เหมือนกัน frontend ที่เขียนให้ตัวหนึ่งจึงใช้กับอีกตัวได้เลย (ตัวนี้เพิ่ม `POST /v1/users/me/password` มาอีกหนึ่ง endpoint และ log ใน README นี้ตัดทอนให้สั้นลง)
+โปรเจกต์นี้เป็น starter ฝั่ง Java ที่มาคู่กับ [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production) ทั้งคู่ใช้ endpoint, request body, response body และ `errorCode` เหมือนกัน frontend ที่เขียนให้ตัวหนึ่งจึงใช้กับอีกตัวได้เลย (ตัวนี้เพิ่ม `POST /v1/users/me/password` มาอีกหนึ่ง endpoint และ log ใน README นี้ตัดทอนให้สั้นลง) API ชุดเดียวกันนี้มีเวอร์ชัน Go ([go-starter-production](https://github.com/nuttakulsv/go-starter-production)) และ Rust ([rust-starter-production](https://github.com/nuttakulsv/rust-starter-production)) ด้วย ทั้งสองตัว deploy ได้ทั้งแบบ monolith และแยกเป็น api + identity
 
 ## เทียบกับ start.spring.io แล้วได้อะไรบ้าง
 

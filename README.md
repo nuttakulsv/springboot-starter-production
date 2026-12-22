@@ -25,7 +25,7 @@ No Docker, no `createdb`, no `.env` to copy. `spring-boot:test-run` starts the a
 
 To start your own service from it, click **Use this template** on GitHub, or clone it and delete `.git`.
 
-It is the Java sibling of [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production): the same endpoints, request and response bodies and `errorCode`s, so a frontend written against one works against the other. (This one adds `POST /v1/users/me/password`.) (Log lines in this README are shortened.)
+It is the Java sibling of [nestjs-starter-production](https://github.com/nuttakulsv/nestjs-starter-production): the same endpoints, request and response bodies and `errorCode`s, so a frontend written against one works against the other. (This one adds `POST /v1/users/me/password`.) (Log lines in this README are shortened.) The same API is also available in Go ([go-starter-production](https://github.com/nuttakulsv/go-starter-production)) and Rust ([rust-starter-production](https://github.com/nuttakulsv/rust-starter-production)), each deployable as a monolith or as api + identity services.
 
 ## What you get compared to start.spring.io
 
