@@ -19,7 +19,7 @@
 
     <properties>
         <java.version>21</java.version>
-        <springdoc.version>3.3.0</springdoc.version>
+        <springdoc.version>3.3.1</springdoc.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <embedded-postgres.version>2.2.3</embedded-postgres.version>
         <!-- Keep the major in step with the postgres image in docker-compose.yml -->
